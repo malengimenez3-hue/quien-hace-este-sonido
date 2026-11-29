@@ -2,11 +2,56 @@ const CLAVE_PERSONALIZACION = 'quien-hace-ese-sonido-personalizacion';
 const CLAVE_TABLERO = 'quien-hace-ese-sonido-tablero';
 let numeroAnimalNuevo = 0;
 let numeroMensajeNuevo = 0;
+let aperturaBaseAudios = null;
+const audiosSeleccionados = new Map();
+const audiosRestablecidos = new Set();
 const MENSAJES_INICIALES = [
   {id:'baño', pictograma:'🚽', frase:'Quiero ir al baño'},
   {id:'comer', pictograma:'🍽️', frase:'Quiero comer'},
   {id:'acostarme', pictograma:'🛏️', frase:'Quiero acostarme'}
 ];
+
+function abrirBaseAudios(){
+  if(!window.indexedDB) return Promise.reject(new Error('Este navegador no permite guardar archivos de audio.'));
+  if(!aperturaBaseAudios){
+    aperturaBaseAudios = new Promise((resolve, reject)=>{
+      const solicitud = indexedDB.open('quien-hace-ese-sonido', 1);
+      solicitud.onupgradeneeded = ()=>{
+        if(!solicitud.result.objectStoreNames.contains('audios'))
+          solicitud.result.createObjectStore('audios', {keyPath:'id'});
+      };
+      solicitud.onsuccess = ()=>resolve(solicitud.result);
+      solicitud.onerror = ()=>reject(solicitud.error || new Error('No se pudo abrir el almacenamiento de audios.'));
+      solicitud.onblocked = ()=>reject(new Error('El almacenamiento de audios está bloqueado.'));
+    }).catch(error=>{
+      aperturaBaseAudios = null;
+      throw error;
+    });
+  }
+  return aperturaBaseAudios;
+}
+
+function obtenerAudioPersonalizado(id){
+  if(!window.indexedDB) return Promise.resolve(null);
+  return abrirBaseAudios().then(base=>new Promise((resolve, reject)=>{
+    const solicitud = base.transaction('audios', 'readonly').objectStore('audios').get(id);
+    solicitud.onsuccess = ()=>resolve(solicitud.result ? solicitud.result.archivo : null);
+    solicitud.onerror = ()=>reject(solicitud.error || new Error('No se pudo leer el audio guardado.'));
+  }));
+}
+
+function guardarAudiosPersonalizados(archivos, idsRestablecer){
+  if(!archivos.size && !idsRestablecer.size) return Promise.resolve();
+  return abrirBaseAudios().then(base=>new Promise((resolve, reject)=>{
+    const transaccion = base.transaction('audios', 'readwrite');
+    const almacen = transaccion.objectStore('audios');
+    archivos.forEach((archivo, id)=>almacen.put({id, archivo}));
+    idsRestablecer.forEach(id=>almacen.delete(id));
+    transaccion.oncomplete = resolve;
+    transaccion.onerror = ()=>reject(transaccion.error || new Error('No se pudieron guardar los audios.'));
+    transaccion.onabort = ()=>reject(transaccion.error || new Error('No se pudieron guardar los audios.'));
+  }));
+}
 
 function cargarAnimales(){
   const originales = ANIMALES_ORIGINALES.map(animal => ({...animal}));
@@ -81,6 +126,54 @@ function campoEditor(etiqueta, valor, clase, maximo){
   return label;
 }
 
+function crearCamposAudio(animal){
+  const etiqueta = document.createElement('label');
+  etiqueta.className = 'campo-audio';
+  etiqueta.append(document.createTextNode('Sonido MP3'));
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'audio/mpeg,.mp3';
+  input.dataset.id = animal.id;
+  const estado = document.createElement('span');
+  estado.className = 'estado-audio';
+  estado.textContent = 'Usa la grabación original.';
+  input.addEventListener('change', ()=>{
+    const archivo = input.files[0];
+    if(!archivo) return;
+    if(!/\.mp3$/i.test(archivo.name) && archivo.type !== 'audio/mpeg'){
+      input.value = '';
+      $('estado-editor').textContent = 'Elegí un archivo de audio MP3.';
+      return;
+    }
+    audiosSeleccionados.set(animal.id, archivo);
+    audiosRestablecidos.delete(animal.id);
+    estado.textContent = 'Se usará: ' + archivo.name;
+    $('estado-editor').textContent = 'MP3 seleccionado. Guardá los cambios para conservarlo.';
+  });
+  etiqueta.append(input, estado);
+
+  const restablecer = document.createElement('button');
+  restablecer.type = 'button';
+  restablecer.className = 'secundario restablecer-audio';
+  restablecer.textContent = 'Usar sonido original';
+  restablecer.addEventListener('click', ()=>{
+    audiosSeleccionados.delete(animal.id);
+    audiosRestablecidos.add(animal.id);
+    input.value = '';
+    estado.textContent = 'Se usará la grabación original al guardar.';
+    $('estado-editor').textContent = 'Guardá los cambios para restaurar el sonido original.';
+  });
+
+  obtenerAudioPersonalizado(animal.id).then(audio=>{
+    if(audio && !audiosRestablecidos.has(animal.id) && !audiosSeleccionados.has(animal.id))
+      estado.textContent = 'Hay un MP3 personalizado guardado.';
+  }).catch(error=>{
+    console.error('No se pudo consultar el audio personalizado:', error);
+    estado.textContent = 'No se pudo consultar el audio guardado.';
+  });
+  return [etiqueta, restablecer];
+}
+
 function crearFilaEditor(animal){
   const fila = document.createElement('fieldset');
   fila.className = 'animal-editor';
@@ -91,7 +184,8 @@ function crearFilaEditor(animal){
     titulo,
     campoEditor('Emoji', animal.img, 'campo-img', 8),
     campoEditor('Nombre', animal.nom, 'campo-nom', 24),
-    campoEditor('Voz', animal.voz, 'campo-voz', 50)
+    campoEditor('Voz', animal.voz, 'campo-voz', 50),
+    ...crearCamposAudio(animal)
   );
   return fila;
 }
@@ -197,7 +291,7 @@ function mostrarSeccionEditor(seccion){
   }
 }
 
-function guardarPersonalizacion(){
+async function guardarPersonalizacion(){
   const animales = Array.from(document.querySelectorAll('.animal-editor')).map(fila => ({
     id: fila.dataset.id,
     img: fila.querySelector('.campo-img').value.trim(),
@@ -209,13 +303,16 @@ function guardarPersonalizacion(){
     return;
   }
   try{
+    await guardarAudiosPersonalizados(audiosSeleccionados, audiosRestablecidos);
     localStorage.setItem(CLAVE_PERSONALIZACION, JSON.stringify(animales));
+    audiosSeleccionados.clear();
+    audiosRestablecidos.clear();
     ANIMALES = animales;
     $('estado-editor').textContent = '¡Cambios guardados en este dispositivo!';
     pintarEditor();
   }catch(error){
     console.error('No se pudo guardar la personalización:', error);
-    $('estado-editor').textContent = 'No se pudieron guardar los cambios. Revisá el espacio disponible del dispositivo.';
+    $('estado-editor').textContent = 'No se pudieron guardar los cambios o audios. Revisá el espacio disponible y el permiso para guardar archivos.';
   }
 }
 
@@ -259,15 +356,18 @@ $('agregar-animal').addEventListener('click', ()=>{
   $('estado-editor').textContent = 'Animal agregado. Guardá los cambios para conservarlo.';
 });
 
-$('restablecer').addEventListener('click', ()=>{
+$('restablecer').addEventListener('click', async ()=>{
   try{
+    await guardarAudiosPersonalizados(new Map(), new Set(ANIMALES.map(animal => animal.id)));
     localStorage.removeItem(CLAVE_PERSONALIZACION);
+    audiosSeleccionados.clear();
+    audiosRestablecidos.clear();
     ANIMALES = ANIMALES_ORIGINALES.map(animal => ({...animal}));
     pintarEditor();
     $('estado-editor').textContent = 'Se restauraron los animales originales.';
   }catch(error){
     console.error('No se pudo restablecer la personalización:', error);
-    $('estado-editor').textContent = 'No se pudieron restablecer los animales.';
+    $('estado-editor').textContent = 'No se pudieron restablecer los animales y sus sonidos.';
   }
 });
 
