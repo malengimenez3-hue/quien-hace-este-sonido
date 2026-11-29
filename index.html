@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Quién hace ese sonido?</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<main>
+
+  <!-- Pantalla 1: inicio --> 
+  <section id="inicio" class="pantalla">
+    <div class="portada" aria-hidden="true">🐶🐮🐥</div>
+    <h1>¿Quién hace ese sonido?</h1>
+    <p>Escuchá con atención y tocá el animal.</p>
+    <button class="grande" id="jugar">¡Jugar!</button>
+    <nav class="accesos-inicio" aria-label="Más opciones">
+      <button class="secundario" id="abrir-ayuda">¿Cómo modificar el juego?</button>
+      <button class="secundario" id="abrir-editor">Cambiar o agregar animales</button>
+    </nav>
+  </section>
+
+  <!-- Ayuda -->
+  <section id="ayuda" class="pantalla" hidden>
+    <h1>¿Cómo modificar el juego?</h1>
+    <div class="panel">
+      <section>
+        <h2>Modificar los animales</h2>
+        <ol>
+          <li>Volvé al inicio y elegí <strong>“Cambiar o agregar animales”</strong>.</li>
+          <li>En <strong>Animales</strong>, cambiá el emoji, el nombre o la voz de uno existente.</li>
+          <li>Para sumar uno, completá emoji, nombre y voz en <strong>Agregar otro animal</strong> y tocá <strong>Agregar</strong>.</li>
+          <li>Tocá <strong>Guardar cambios</strong>. Para volver a los animales originales, elegí <strong>Restablecer animales originales</strong>.</li>
+        </ol>
+        <p>Los cambios se guardan en este dispositivo. Los animales originales conservan sus grabaciones si no cambiás el texto de voz; si lo cambiás, el juego dice ese texto. Los animales nuevos también lo dicen en voz alta.</p>
+      </section>
+      <section>
+        <h2>Usar y modificar el tablero comunicacional</h2>
+        <ol>
+          <li>En <strong>“Cambiar o agregar animales”</strong>, elegí <strong>Tablero comunicacional</strong>.</li>
+          <li>Tocá una tarjeta para que el dispositivo diga su frase.</li>
+          <li>Para personalizar una tarjeta, cambiá su pictograma o frase. Para agregar una, completá los campos y tocá <strong>Agregar mensaje</strong>; para quitarla, tocá <strong>Eliminar</strong>.</li>
+          <li>Tocá <strong>Guardar mensajes</strong> para conservar los cambios. Podés recuperar los mensajes iniciales con <strong>Restablecer mensajes iniciales</strong>.</li>
+        </ol>
+        <p>Los mensajes del tablero también se guardan en este dispositivo.</p>
+      </section>
+      <section>
+        <h2>Cambios avanzados</h2>
+        <p>Para cambiar la cantidad de rondas, editá <strong>RONDAS</strong> en <strong>datos.js</strong>. Para modificar las reglas del juego, revisá <strong>juego.js</strong>; para cambiar colores y diseño, <strong>estilos.css</strong>.</p>
+      </section>
+    </div>
+    <button class="secundario volver-inicio">Volver al inicio</button>
+  </section>
+
+  <!-- Editor -->
+  <section id="editor" class="pantalla" hidden>
+    <h1>Personalizá el juego</h1>
+    <nav class="secciones-editor" aria-label="Personalización">
+      <button type="button" class="secundario seccion-activa" id="ver-animales" aria-pressed="true">Animales</button>
+      <button type="button" class="secundario" id="ver-tablero" aria-pressed="false">Tablero comunicacional</button>
+    </nav>
+    <div id="editor-animales">
+      <p>Elegí un emoji, un nombre y cómo suena.</p>
+      <form id="form-editor">
+        <div id="lista-editor"></div>
+        <fieldset class="nuevo-animal">
+          <legend>Agregar otro animal</legend>
+          <label>Emoji
+            <input id="nuevo-img" type="text" maxlength="8" placeholder="🦁">
+          </label>
+          <label>Nombre
+            <input id="nuevo-nom" type="text" maxlength="24" placeholder="León">
+          </label>
+          <label>Voz
+            <input id="nuevo-voz" type="text" maxlength="50" placeholder="¡grrr!">
+          </label>
+          <button type="button" class="secundario" id="agregar-animal">Agregar</button>
+        </fieldset>
+        <div class="acciones-editor">
+          <button type="submit" class="grande">Guardar cambios</button>
+          <button type="button" class="secundario" id="restablecer">Restablecer animales originales</button>
+        </div>
+      </form>
+    </div>
+    <section id="editor-tablero" hidden aria-labelledby="titulo-tablero">
+      <h2 id="titulo-tablero">Tablero comunicacional</h2>
+      <p>Tocá una tarjeta para que el dispositivo diga la frase. La familia puede adaptar los mensajes.</p>
+      <div id="tablero-comunicacion" class="tablero-comunicacion" aria-label="Tarjetas para comunicar"></div>
+      <h2>Personalizar mensajes</h2>
+      <p>Podés cambiar los pictogramas y las frases, agregar otras o eliminar las que no necesiten.</p>
+      <div id="lista-mensajes" class="lista-mensajes"></div>
+      <fieldset class="nuevo-animal nuevo-mensaje">
+        <legend>Agregar un mensaje</legend>
+        <label>Pictograma
+          <input id="nuevo-pictograma" type="text" maxlength="8" placeholder="💧">
+        </label>
+        <label>Frase
+          <input id="nueva-frase" type="text" maxlength="100" placeholder="Quiero tomar agua">
+        </label>
+        <button type="button" class="secundario" id="agregar-mensaje">Agregar mensaje</button>
+      </fieldset>
+      <div class="acciones-editor">
+        <button type="button" class="grande" id="guardar-mensajes">Guardar mensajes</button>
+        <button type="button" class="secundario" id="restablecer-mensajes">Restablecer mensajes iniciales</button>
+      </div>
+      <p id="estado-tablero" role="status" aria-live="polite"></p>
+    </section>
+    <button class="secundario volver-inicio">Volver al inicio</button>
+    <p id="estado-editor" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- Pantalla 2: juego -->
+  <section id="juego" class="pantalla" hidden>
+    <div id="progreso" aria-hidden="true"></div>
+    <button id="oir" aria-label="Escuchar el sonido otra vez">🔊</button>
+    <div id="mensaje" role="status" aria-live="polite">Escuchá…</div>
+    <div id="opciones"></div>
+  </section>
+
+  <!-- Pantalla 3: final -->
+  <section id="fin" class="pantalla" hidden>
+    <h1>¡Terminaste!</h1>
+    <div class="estrellas" id="estrellas" aria-hidden="true"></div>
+    <p id="resumen"></p>
+    <button class="grande" id="otra">Jugar otra vez</button>
+  </section>
+
+</main>
+
+<!-- El orden importa: cada archivo usa lo que definió el anterior -->
+<script src="datos.js"></script>
+<script src="utilidades.js"></script>
+<script src="personalizacion.js"></script>
+<script src="audio.js"></script>
+<script src="sonidos.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>
